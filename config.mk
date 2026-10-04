@@ -44,6 +44,12 @@ endif
 
 endif
 
+# Assist Key
+ifneq ($(filter AssistKey ,$(PRODUCT_PACKAGES)),)
+SYSTEM_EXT_PRIVATE_SEPOLICY_DIRS += $(HW_NOTHING_PATH)/sepolicy/AssistKey/private
+SYSTEM_EXT_PUBLIC_SEPOLICY_DIRS += $(HW_NOTHING_PATH)/sepolicy/AssistKey/public
+endif
+
 # Vibrator (shared_libs guaard)
 ifneq ($(filter android.hardware.vibrator.service.nothing-rt_ics, $(PRODUCT_PACKAGES)),)
 $(call soong_config_set_bool, nothing_vibrator, enable_deps, true)
