@@ -15,6 +15,7 @@ import co.aospa.glyph.system.GlyphAnimator
 import co.aospa.glyph.system.GlyphLights
 import co.aospa.glyph.system.GlyphSchedule
 import co.aospa.glyph.system.GlyphServices
+import co.aospa.glyph.util.activeCallAudio
 
 /** Holds what the rest of the app needs to outlive a screen. */
 class GlyphApplication : Application() {
@@ -41,7 +42,15 @@ class GlyphApplication : Application() {
 
     /** Plays the animations on them. */
     val animator by lazy {
-        GlyphAnimator(lights, animations, config, preferences, ambientBrightness, schedule)
+        GlyphAnimator(
+            lights,
+            animations,
+            config,
+            preferences,
+            ambientBrightness,
+            schedule,
+            activeCallAudio(),
+        )
     }
 
     /** The services the settings ask for. */

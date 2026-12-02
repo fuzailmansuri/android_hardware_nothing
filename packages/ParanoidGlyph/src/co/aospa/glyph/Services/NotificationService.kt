@@ -5,13 +5,15 @@
 
 package co.aospa.glyph.Services
 
+import android.app.Notification
 import android.app.NotificationManager
+import android.media.AudioManager
+import android.net.Uri
 import android.service.notification.NotificationListenerService
 import android.service.notification.NotificationListenerService.Ranking
 import android.service.notification.NotificationListenerService.RankingMap
 import android.service.notification.StatusBarNotification
-import co.aospa.glyph.data.model.APPS_TO_IGNORE
-import co.aospa.glyph.data.model.NOTIFICATIONS_TO_IGNORE
+import co.aospa.glyph.data.model.NotificationFilter
 import co.aospa.glyph.data.source.GlyphPreferences
 import co.aospa.glyph.util.GlyphLog
 import co.aospa.glyph.util.acquireForAnimation
@@ -44,7 +46,9 @@ class NotificationService : NotificationListenerService() {
     }
 
     private val notificationManager by lazy { requireSystemService<NotificationManager>() }
+    private val audioManager by lazy { requireSystemService<AudioManager>() }
     private val wakeLock by lazy { newWakeLock(TAG) }
+    private val modeListener = AudioManager.OnModeChangedListener { holdEssential() }
 
     /** The system owns this service's lifecycle, so it cannot be a lifecycle service itself. */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -69,6 +73,7 @@ class NotificationService : NotificationListenerService() {
 
         // Quiet hours darken the essential glyph, so it is lit again once they end.
         glyph.schedule.isQuiet.onEach { holdEssential() }.launchIn(scope)
+        audioManager.addOnModeChangedListener(mainExecutor, modeListener)
     }
 
     override fun onListenerConnected() {
@@ -85,6 +90,7 @@ class NotificationService : NotificationListenerService() {
 
     override fun onDestroy() {
         GlyphLog.d(TAG) { "Notifications no longer watched" }
+        audioManager.removeOnModeChangedListener(modeListener)
         scope.cancel()
         animator.stopEssential()
         super.onDestroy()
@@ -127,35 +133,50 @@ class NotificationService : NotificationListenerService() {
         if (isEssential) animator.playEssential() else animator.stopEssential()
     }
 
-    /**
-     * Whether the strips should answer this notification at all: ongoing ones are already on
-     * screen, some apps and channels are never interesting, and do not disturb outranks the rest.
-     */
+    private fun isCallAudioActive(): Boolean =
+        when (audioManager.mode) {
+            AudioManager.MODE_RINGTONE,
+            AudioManager.MODE_IN_CALL,
+            AudioManager.MODE_IN_COMMUNICATION,
+            AudioManager.MODE_CALL_SCREENING -> true
+            else -> false
+        }
+
     private fun StatusBarNotification.isWanted(rankingMap: RankingMap?): Boolean {
-        if (isOngoing || packageName in APPS_TO_IGNORE) {
-            return false
-        }
-
-        val channelId = notification.channelId
-        if ("$packageName:$channelId" in NOTIFICATIONS_TO_IGNORE) {
-            return false
-        }
-
         // Ranking carries the posted notification's user and conversation channel.
         val ranking = Ranking()
-        val channel = if (rankingMap?.getRanking(key, ranking) == true) ranking.channel else null
-        val importance = channel?.importance
+        val hasRanking = rankingMap?.getRanking(key, ranking) == true
+        val channel = if (hasRanking) ranking.channel else null
+        val importance =
+            channel?.importance
+                ?: ranking.importance.takeIf {
+                    hasRanking && it != NotificationManager.IMPORTANCE_UNSPECIFIED
+                }
         val canBypassDnd = channel?.canBypassDnd() == true
+        val hasChannelSound = channel?.sound != null && channel.sound != Uri.EMPTY
+        val isChannelSilent = channel != null && !hasChannelSound && !channel.shouldVibrate()
+        val isSilent =
+            isChannelSilent ||
+                notification.isSilent() ||
+                notification.suppressAlertingDueToGrouping() ||
+                (hasRanking && ranking.isAmbient)
+        val isCallNotification =
+            notification.category == Notification.CATEGORY_CALL ||
+                notification.isStyle(Notification.CallStyle::class.java)
 
-        GlyphLog.d(TAG) {
-            "$packageName:$channelId importance $importance, bypasses dnd $canBypassDnd"
-        }
-
-        val isImportant = importance == null || importance >= NotificationManager.IMPORTANCE_DEFAULT
-        val isAllowed =
-            notificationManager.currentInterruptionFilter <=
-                NotificationManager.INTERRUPTION_FILTER_ALL || canBypassDnd
-
-        return isImportant && isAllowed
+        return NotificationFilter.isWanted(
+            NotificationFilter.Candidate(
+                packageName = packageName,
+                channelId = notification.channelId,
+                isOngoing = isOngoing,
+                isGroupSummary = (notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0,
+                isCallNotification = isCallNotification,
+                isCallAudioActive = isCallAudioActive(),
+                isSilent = isSilent,
+                importance = importance,
+                canBypassDnd = canBypassDnd,
+                interruptionFilter = notificationManager.currentInterruptionFilter,
+            )
+        )
     }
 }

@@ -8,7 +8,7 @@
     android:title="@string/settings_title">
 
     <com.android.settingslib.widget.MainSwitchPreference
-        android:defaultValue="false"
+        android:defaultValue="true"
         android:key="glyph_enable"
         android:title="@string/pref_glyph_lights_title" />
 

@@ -7,7 +7,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 PACKAGE = HERE.parents[1]
-ANDROID = HERE.parents[5]
+ANDROID = Path(os.environ.get("ANDROID_BUILD_TOP") or HERE.parents[5])
 COMPILER = ANDROID / "external/kotlinc/bin/kotlinc"
 COROUTINES = ANDROID / "external/kotlinc/lib/kotlinx-coroutines-core-jvm.jar"
 
@@ -24,6 +24,8 @@ cases = {
     "caller": ["src/co/aospa/glyph/Services/ThirdPartyService.kt"],
     "preferences": ["src/co/aospa/glyph/data/source/GlyphPreferences.kt",
                     "src/co/aospa/glyph/data/model/ScheduleMode.kt"],
+    "notifications": ["src/co/aospa/glyph/data/model/IgnoredApps.kt",
+                      "src/co/aospa/glyph/data/model/NotificationFilter.kt"],
 }
 with tempfile.TemporaryDirectory(prefix="glyph-kotlin-host-") as directory:
     for case, sources in cases.items():

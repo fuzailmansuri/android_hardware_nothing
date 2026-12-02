@@ -13,6 +13,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.hardware.Sensor
 import android.hardware.SensorManager
+import android.media.AudioManager
 import android.os.PowerManager
 import android.os.PowerManager.WakeLock
 import android.os.ServiceManager
@@ -30,6 +31,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.withContext
 
 /** The application, for the components that need what it holds. */
@@ -108,6 +110,20 @@ fun Context.broadcasts(filter: IntentFilter): Flow<Intent> = callbackFlow {
     )
     awaitClose { unregisterReceiver(receiver) }
 }
+
+/** Whether an active cellular or VoIP call is in progress, as it is now and when it changes. */
+fun Context.activeCallAudio(): Flow<Boolean> =
+    callbackFlow {
+            val audioManager = requireSystemService<AudioManager>()
+            fun isActive(mode: Int) =
+                mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION
+
+            val listener = AudioManager.OnModeChangedListener { mode -> trySend(isActive(mode)) }
+            trySend(isActive(audioManager.mode))
+            audioManager.addOnModeChangedListener(mainExecutor, listener)
+            awaitClose { audioManager.removeOnModeChangedListener(listener) }
+        }
+        .distinctUntilChanged()
 
 /** A minute of the day as a time, as the locale writes one. */
 fun formatTime(minute: Int): String =

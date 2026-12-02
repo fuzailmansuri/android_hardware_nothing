@@ -141,8 +141,19 @@ class GlyphLights(context: Context, private val config: GlyphConfig) {
         strips.session.requestLights(request.build())
     }
 
-    /** Darkens every glyph, for a start that knows nothing of what a gone owner left lit. */
-    fun darken() = Group.entries.forEach { stop(it) }
+    /** Darkens every glyph in one request, including the all-glyphs light. */
+    fun darken() {
+        val strips = strips ?: return
+
+        val request = LightsRequest.Builder()
+        // The all-glyphs light first, or its cached color skips the next torch.
+        strips.allGlyphs?.let { request.addLight(it, stateOf(0f)) }
+        for (group in Group.entries) {
+            strips.groups.getValue(group).forEach { request.addLight(it, stateOf(0f)) }
+        }
+
+        strips.session.requestLights(request.build())
+    }
 
     private fun resolveStrips(): Strips? {
         val lights = lightsManager.lights

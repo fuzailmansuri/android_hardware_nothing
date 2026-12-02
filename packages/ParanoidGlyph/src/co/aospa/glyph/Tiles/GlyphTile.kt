@@ -34,6 +34,9 @@ abstract class GlyphTile : TileService() {
     /** The state last emitted by [isActive], which a click flips. */
     private var isShownActive = false
 
+    /** The state last emitted by [isAvailable], which gates clicks. */
+    private var isShownAvailable = false
+
     override fun onStartListening() {
         super.onStartListening()
 
@@ -42,6 +45,7 @@ abstract class GlyphTile : TileService() {
                 launch {
                     isActive.combine(isAvailable, ::Pair).collect { (isOn, isAvailable) ->
                         isShownActive = isOn
+                        isShownAvailable = isAvailable
                         show(isOn, isAvailable)
                     }
                 }
@@ -55,6 +59,7 @@ abstract class GlyphTile : TileService() {
 
     override fun onClick() {
         super.onClick()
+        if (!isShownAvailable) return
         setActive(!isShownActive)
     }
 

@@ -26,6 +26,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -52,6 +53,7 @@ class GlyphAnimator(
     private val preferences: GlyphPreferences,
     private val ambient: AmbientBrightness,
     private val schedule: GlyphSchedule,
+    private val callActive: Flow<Boolean> = flowOf(false),
 ) {
     companion object {
         private const val TAG = "GlyphAnimator"
@@ -96,9 +98,12 @@ class GlyphAnimator(
     /** Whether the torch was asked for, which quiet hours darken but do not cancel. */
     val isTorchWanted: StateFlow<Boolean> = _isTorchWanted.asStateFlow()
 
-    /** Whether the glyphs may light at all, which they may not while off or quiet. */
+    /** Whether an active cellular or VoIP call is in progress. */
+    private var isCallActive = false
+
+    /** Whether the glyphs may light at all, which they may not while off, quiet, or in a call. */
     private val isOutputEnabled
-        get() = preferences.isEnabled && !schedule.isQuiet.value
+        get() = preferences.isEnabled && !schedule.isQuiet.value && !isCallActive
 
     /** The level the light around the phone calls for, while it sets the brightness. */
     private var ambientLevel: Int? = null
@@ -125,7 +130,12 @@ class GlyphAnimator(
             }
         }
         scope.launch {
-            combine(preferences.observe { isEnabled }, schedule.isQuiet) { _, _ -> }
+            combine(preferences.observe { isEnabled }, schedule.isQuiet, callActive) {
+                    _,
+                    _,
+                    inCall ->
+                    isCallActive = inCall
+                }
                 .collect { applyOutputState() }
         }
     }
@@ -153,6 +163,7 @@ class GlyphAnimator(
 
     /** Holds progress on the volume strip, below calls, events and other streams. */
     fun setProgress(percent: Int, media: Boolean = false) = post {
+        if (!preferences.isEnabled) return@post
         val count = lights.size(Group.VOLUME)
         if (count == 0) return@post
         val filled = (percent.coerceIn(0, 100) * count / 100f).roundToInt()
@@ -249,6 +260,7 @@ class GlyphAnimator(
      * Lights every glyph at the brightness while its slider is moved, until [endBrightnessPreview].
      */
     fun previewBrightness() = post {
+        if (!preferences.isEnabled) return@post
         claims[GlyphOwner.PREVIEW] = AllGlyphs
         render()
     }
@@ -266,6 +278,7 @@ class GlyphAnimator(
         // The client may change its levels once it has handed them over.
         val frame = StreamFrame(config.widen(levels).copyOf())
         post {
+            if (!preferences.isEnabled) return@post
             claims[stream.owner] = frame
             render()
         }
@@ -282,16 +295,18 @@ class GlyphAnimator(
             return
         }
 
-        // The streams keep their claims, to be shown again once the strips may light.
-        if (!preferences.isEnabled) _isTorchWanted.value = false
-        claims.remove(GlyphOwner.TORCH)
-        release(GlyphOwner.CALL)
-        release(GlyphOwner.EVENT)
+        if (!preferences.isEnabled) {
+            _isTorchWanted.value = false
+            claims.keys.toList().forEach(::release)
+        } else {
+            // Streams keep their claims across quiet hours or calls, to resume once output returns.
+            claims.remove(GlyphOwner.TORCH)
+            release(GlyphOwner.CALL)
+            release(GlyphOwner.EVENT)
+        }
         isEssentialHeld = false
         essentialFade?.cancel()
 
-        // The all-glyphs light first, or its cached color skips the next torch.
-        lights.setAll(0f)
         lights.darken()
         displayed = null
     }
@@ -316,7 +331,7 @@ class GlyphAnimator(
         displayed = top
         if (previous != null && previous !== top) clearReplaced(previous, top)
         if (top != null) draw(top)
-        if (isEssentialHeld && isEssentialUncovered()) drawEssentialFloor()
+        if (isOutputEnabled && isEssentialHeld && isEssentialUncovered()) drawEssentialFloor()
     }
 
     /** Clears what was displayed, where what comes next does not draw over it. */
@@ -385,8 +400,10 @@ class GlyphAnimator(
                 }
 
             if (frames.isEmpty()) {
-                claims.remove(owner)
-                render()
+                if (claims[owner] === playback) {
+                    claims.remove(owner)
+                    render()
+                }
                 return@launch
             }
 
@@ -398,8 +415,10 @@ class GlyphAnimator(
             if (iterations == 0) awaitCancellation()
             delay(GlyphLights.FRAME_PERIOD * frames.size)
 
-            claims.remove(owner)
-            render()
+            if (claims[owner] === playback) {
+                claims.remove(owner)
+                render()
+            }
             GlyphLog.d(TAG) { "Done playing $name" }
         }
     }
