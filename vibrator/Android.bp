@@ -34,3 +34,25 @@ cc_binary {
         default: [],
     }),
 }
+
+cc_test {
+    name: "nothing_vibrator_test",
+    vendor: true,
+    srcs: ["Vibrator.cpp", "tests/VibratorTest.cpp"],
+    local_include_dirs: ["."],
+    shared_libs: [
+        "libcutils",
+        "libutils",
+        "liblog",
+        "libbase",
+        "libbinder_ndk",
+        "android.hardware.vibrator-V2-ndk",
+    ] + select(soong_config_variable("nothing_vibrator", "enable_deps"), {
+        true: [
+            "libaacvibrator",
+            "libics_haptic",
+        ],
+        default: [],
+    }),
+    test_suites: ["device-tests"],
+}
