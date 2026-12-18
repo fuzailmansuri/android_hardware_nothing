@@ -8,7 +8,6 @@
     <string name="assist_key_title">Assist Key</string>
     <string name="assist_key_summary">Customize actions for the physical Assist Key</string>
     <string name="assist_key_enable_title">Use Assist Key</string>
-    <string name="assist_key_enable_summary">Enable custom hardware key actions</string>
 
     <!-- Categories -->
     <string name="category_actions_title">Gestures &amp; Actions</string>

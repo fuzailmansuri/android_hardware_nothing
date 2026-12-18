@@ -10,7 +10,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
 import android.os.Bundle
-import android.provider.Settings
 import android.view.LayoutInflater
 import android.view.MenuItem
 import android.view.View
@@ -92,14 +91,7 @@ class AppPickerActivity : CollapsingToolbarBaseActivity() {
     }
 
     private fun onAppSelected(packageName: String) {
-        prefKey?.let { key ->
-            val dpContext = if (isDeviceProtectedStorage) this else createDeviceProtectedStorageContext()
-            val sp = dpContext.getSharedPreferences(Constants.SHARED_PREFERENCES_NAME, Context.MODE_PRIVATE)
-            sp.edit().putString(key, packageName).commit()
-            try {
-                Settings.System.putString(contentResolver, key, packageName)
-            } catch (_: Exception) {}
-        }
+        prefKey?.let { KeySettings(contentResolver).put(it, packageName) }
 
         val resultIntent = Intent().apply {
             putExtra(EXTRA_SELECTED_PACKAGE, packageName)

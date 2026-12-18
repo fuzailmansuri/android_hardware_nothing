@@ -17,5 +17,3 @@
 -keep class com.nothing.assistkey.AppPickerActivity { *; }
 -keep class com.nothing.assistkey.ConfigPanelSearchIndexablesProvider { *; }
 -keep class com.nothing.assistkey.AssistKeyTileService { *; }
--keep class com.nothing.assistkey.AssistKeyAccessibilityService { *; }
--keep class com.nothing.assistkey.BootReceiver { *; }

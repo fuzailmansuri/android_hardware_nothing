@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2024 The LineageOS Project
+ * Copyright (C) 2024-2026 The LineageOS Project
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -9,12 +9,11 @@ import android.view.KeyEvent
 
 object Constants {
     const val TAG = "AssistKey"
+    const val PACKAGE = "com.nothing.assistkey"
 
-    // Hardware scancode and keycode definitions
+    // The key, as gpio-keys.kl maps it
     const val SCANCODE_ESSENTIAL_KEY = 250
     const val KEYCODE_ESSENTIAL_KEY = KeyEvent.KEYCODE_ASSIST
-    const val KEYCODE_ESSENTIAL_KEY_BUTTON1 = KeyEvent.KEYCODE_BUTTON_1
-    const val DEVICE_NAME_GPIO = "gpio-keys"
 
     // Actions
     const val ACTION_NONE = 0
@@ -35,8 +34,7 @@ object Constants {
     const val ACTION_WALLET = 17
     const val ACTION_CAMERA_SHUTTER = 18
 
-    // Preference keys
-    const val SHARED_PREFERENCES_NAME = "com.nothing.assistkey_preferences"
+    // Setting keys
     const val PREF_KEY_ENABLED = "assist_key_enabled"
     const val PREF_SINGLE_PRESS_ACTION = "assist_key_single_press_action"
     const val PREF_DOUBLE_PRESS_ACTION = "assist_key_double_press_action"
@@ -54,13 +52,8 @@ object Constants {
     const val PREF_SMART_CAMERA_SHUTTER = "assist_key_smart_camera_shutter"
 
     // Timeouts (milliseconds)
-    const val DEFAULT_DOUBLE_PRESS_TIMEOUT_MS = 300L
-    const val DEFAULT_LONG_PRESS_TIMEOUT_MS = 500L
+    const val DOUBLE_PRESS_TIMEOUT_MS = 300L
+    const val LONG_PRESS_TIMEOUT_MS = 500L
     const val PROXIMITY_TIMEOUT_MS = 150L
     const val WAKELOCK_DURATION_MS = 3000L
-
-    // Default actions
-    const val DEFAULT_SINGLE_PRESS = "1"
-    const val DEFAULT_DOUBLE_PRESS = "3"
-    const val DEFAULT_LONG_PRESS = "2"
 }
