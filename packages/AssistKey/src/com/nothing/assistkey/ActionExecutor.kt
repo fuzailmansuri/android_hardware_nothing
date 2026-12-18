@@ -7,7 +7,9 @@ package com.nothing.assistkey
 
 import android.app.KeyguardManager
 import android.app.NotificationManager
+import android.app.StatusBarManager
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.hardware.input.InputManager
@@ -57,6 +59,9 @@ class ActionExecutor(
         context.getSystemService(NotificationManager::class.java)!!
     }
     private val powerManager by lazy { context.getSystemService(PowerManager::class.java)!! }
+    private val statusBarManager by lazy {
+        context.getSystemService(StatusBarManager::class.java)!!
+    }
     private val vibrator by lazy { context.getSystemService(Vibrator::class.java) }
 
     private val worker = Executors.newSingleThreadExecutor()
@@ -108,6 +113,19 @@ class ActionExecutor(
             Constants.ACTION_CAMERA_SHUTTER -> {
                 sendCameraKey(KeyEvent.ACTION_DOWN)
                 sendCameraKey(KeyEvent.ACTION_UP)
+            }
+            Constants.ACTION_QR_SCANNER -> launchQrScanner()
+            Constants.ACTION_POWER_MENU -> {
+                wakeUp()
+                WindowManagerGlobal.getWindowManagerService()?.showGlobalActions()
+            }
+            Constants.ACTION_NOTIFICATIONS -> {
+                wakeUp()
+                statusBarManager.expandNotificationsPanel()
+            }
+            Constants.ACTION_QUICK_SETTINGS -> {
+                wakeUp()
+                statusBarManager.expandSettingsPanel()
             }
             else -> Log.w(Constants.TAG, "Unknown action $action")
         }
@@ -212,6 +230,17 @@ class ActionExecutor(
             return
         }
         startUnlocked(intent)
+    }
+
+    /** Starts the scanner the quick settings tile does. */
+    private fun launchQrScanner() {
+        val name = context.getString(com.android.internal.R.string.config_defaultQrCodeComponent)
+        val component = ComponentName.unflattenFromString(name)
+        if (component == null) {
+            Log.w(Constants.TAG, "There is no QR code scanner")
+            return
+        }
+        startUnlocked(Intent().setComponent(component))
     }
 
     private fun toggleAutoRotate() {

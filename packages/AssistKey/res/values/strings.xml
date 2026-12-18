@@ -40,6 +40,10 @@
     <string name="action_lockdown">Lockdown</string>
     <string name="action_wallet">Open Wallet</string>
     <string name="action_camera_shutter">Camera Shutter</string>
+    <string name="action_qr_scanner">QR Code Scanner</string>
+    <string name="action_power_menu">Power Menu</string>
+    <string name="action_notifications">Open Notifications</string>
+    <string name="action_quick_settings">Open Quick Settings</string>
 
     <string name="mic_muted">Microphone muted</string>
     <string name="mic_unmuted">Microphone unmuted</string>

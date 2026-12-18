@@ -35,6 +35,10 @@ object Constants {
     const val ACTION_LOCKDOWN = 16
     const val ACTION_WALLET = 17
     const val ACTION_CAMERA_SHUTTER = 18
+    const val ACTION_QR_SCANNER = 19
+    const val ACTION_POWER_MENU = 20
+    const val ACTION_NOTIFICATIONS = 21
+    const val ACTION_QUICK_SETTINGS = 22
 
     // Setting keys
     const val PREF_KEY_ENABLED = "assist_key_enabled"
