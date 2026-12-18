@@ -22,6 +22,7 @@ class SettingsFragment : SettingsBasePreferenceFragment() {
             Constants.PREF_SINGLE_PRESS_ACTION to Constants.PREF_CUSTOM_APP_SINGLE,
             Constants.PREF_DOUBLE_PRESS_ACTION to Constants.PREF_CUSTOM_APP_DOUBLE,
             Constants.PREF_LONG_PRESS_ACTION to Constants.PREF_CUSTOM_APP_LONG,
+            Constants.PREF_DOUBLE_HOLD_ACTION to Constants.PREF_CUSTOM_APP_DOUBLE_HOLD,
         )
 
     private val settings by lazy { KeySettings(requireContext().contentResolver) }

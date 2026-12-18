@@ -58,6 +58,20 @@
             android:title="@string/custom_app_long_title"
             android:icon="@drawable/ic_apps" />
 
+        <ListPreference
+            android:key="assist_key_double_hold_action"
+            android:title="@string/double_hold_title"
+            android:icon="@drawable/ic_assist_key"
+            android:entries="@array/assist_key_action_entries"
+            android:entryValues="@array/assist_key_action_values"
+            android:defaultValue="0"
+            app:useSimpleSummaryProvider="true" />
+
+        <Preference
+            android:key="assist_key_custom_app_double_hold"
+            android:title="@string/custom_app_double_hold_title"
+            android:icon="@drawable/ic_apps" />
+
     </PreferenceCategory>
 
     <PreferenceCategory

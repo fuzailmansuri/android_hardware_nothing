@@ -6,7 +6,7 @@
 package com.nothing.assistkey
 
 /** The ways the key can be pressed. */
-enum class Press { SINGLE, DOUBLE, LONG }
+enum class Press { SINGLE, DOUBLE, LONG, DOUBLE_HOLD }
 
 /** Runs one task after a delay. Scheduling another, or cancelling, drops the one waiting. */
 interface PressTimer {
@@ -18,7 +18,8 @@ interface PressTimer {
 /**
  * Tells the presses of the key apart, from when it goes down and up.
  *
- * A single press is only held back for a second one while a double press is [isWanted].
+ * A single press is only held back for a second one while a press that starts with two is
+ * [isWanted].
  */
 class PressDetector(
     private val timer: PressTimer,
@@ -45,7 +46,7 @@ class PressDetector(
         isSecond = isAwaitingSecond
         isAwaitingSecond = false
         isHandled = false
-        if (isWanted(Press.LONG)) timer.schedule(longPressMs(), ::onHeld)
+        if (isWanted(heldPress())) timer.schedule(longPressMs(), ::onHeld)
     }
 
     @Synchronized
@@ -56,7 +57,7 @@ class PressDetector(
         when {
             isHandled -> Unit
             isSecond -> onPress(if (isWanted(Press.DOUBLE)) Press.DOUBLE else Press.SINGLE)
-            isWanted(Press.DOUBLE) -> {
+            isWanted(Press.DOUBLE) || isWanted(Press.DOUBLE_HOLD) -> {
                 isAwaitingSecond = true
                 timer.schedule(doublePressMs(), ::onSecondMissed)
             }
@@ -68,8 +69,12 @@ class PressDetector(
     private fun onHeld() {
         if (!isDown) return
         isHandled = true
-        onPress(Press.LONG)
+        onPress(heldPress())
     }
+
+    /** What holding the press that is down comes to. */
+    private fun heldPress() =
+        if (isSecond && isWanted(Press.DOUBLE_HOLD)) Press.DOUBLE_HOLD else Press.LONG
 
     @Synchronized
     private fun onSecondMissed() {

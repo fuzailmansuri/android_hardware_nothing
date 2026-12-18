@@ -18,6 +18,7 @@
     <string name="single_press_title">Single press</string>
     <string name="double_press_title">Double press</string>
     <string name="long_press_title">Long press</string>
+    <string name="double_hold_title">Double press and hold</string>
 
     <!-- Action Entries -->
     <string name="action_none">None (Disabled)</string>
@@ -52,6 +53,7 @@
     <string name="custom_app_single_title">App for single press</string>
     <string name="custom_app_double_title">App for double press</string>
     <string name="custom_app_long_title">App for long press</string>
+    <string name="custom_app_double_hold_title">App for double press and hold</string>
     <string name="select_app_title">Choose an application</string>
     <string name="no_app_selected">No application selected</string>
 

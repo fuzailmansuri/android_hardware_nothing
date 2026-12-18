@@ -53,6 +53,8 @@ private fun expect(name: String, actual: List<Press>, vararg expected: Press) {
 
 fun main() {
     val all = Press.entries.toSet()
+    val basic = all - Press.DOUBLE_HOLD
+    val tapAndHold = arrayOf(0L to "down", 50L to "up", 100L to "down", 500L to "-", 50L to "up")
     val tap = arrayOf(0L to "down", 50L to "up")
 
     expect("single waits for a second", play(all, *tap, 299L to "-"))
@@ -66,7 +68,8 @@ fun main() {
         Press.SINGLE,
         Press.SINGLE,
     )
-    expect("single at once without double", play(all - Press.DOUBLE, *tap), Press.SINGLE)
+    expect("single at once without double", play(basic - Press.DOUBLE, *tap), Press.SINGLE)
+    expect("single waits for double and hold", play(all - Press.DOUBLE, *tap))
     expect(
         "no long without long",
         play(all - Press.LONG, 0L to "down", 2000L to "up", 300L to "-"),
@@ -79,5 +82,12 @@ fun main() {
         Press.LONG,
         Press.SINGLE,
     )
-    println("PASS: single, double and long presses, with and without each wanted")
+    expect("double and hold", play(all, *tapAndHold, 1000L to "-"), Press.DOUBLE_HOLD)
+    expect("tap and hold without it", play(basic, *tapAndHold, 1000L to "-"), Press.LONG)
+    expect(
+        "double and hold without double",
+        play(all - Press.DOUBLE, *tap, 100L to "down", 50L to "up", 1000L to "-"),
+        Press.SINGLE,
+    )
+    println("PASS: single, double, long and double-hold presses, with and without each wanted")
 }

@@ -156,6 +156,8 @@ class KeyHandler(context: Context) : DeviceKeyHandler {
             Press.DOUBLE ->
                 settings.int(Constants.PREF_DOUBLE_PRESS_ACTION, Constants.ACTION_CAMERA)
             Press.LONG -> settings.int(Constants.PREF_LONG_PRESS_ACTION, Constants.ACTION_TORCH)
+            Press.DOUBLE_HOLD ->
+                settings.int(Constants.PREF_DOUBLE_HOLD_ACTION, Constants.ACTION_NONE)
         }
 
     private fun perform(press: Press) {
@@ -165,6 +167,8 @@ class KeyHandler(context: Context) : DeviceKeyHandler {
                 Press.DOUBLE ->
                     Constants.PREF_CUSTOM_APP_DOUBLE to VibrationEffect.EFFECT_DOUBLE_CLICK
                 Press.LONG -> Constants.PREF_CUSTOM_APP_LONG to VibrationEffect.EFFECT_HEAVY_CLICK
+                Press.DOUBLE_HOLD ->
+                    Constants.PREF_CUSTOM_APP_DOUBLE_HOLD to VibrationEffect.EFFECT_HEAVY_CLICK
             }
         executor.execute(actionOf(press), settings.string(app), haptic)
     }

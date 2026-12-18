@@ -39,10 +39,12 @@ object Constants {
     const val PREF_SINGLE_PRESS_ACTION = "assist_key_single_press_action"
     const val PREF_DOUBLE_PRESS_ACTION = "assist_key_double_press_action"
     const val PREF_LONG_PRESS_ACTION = "assist_key_long_press_action"
+    const val PREF_DOUBLE_HOLD_ACTION = "assist_key_double_hold_action"
 
     const val PREF_CUSTOM_APP_SINGLE = "assist_key_custom_app_single"
     const val PREF_CUSTOM_APP_DOUBLE = "assist_key_custom_app_double"
     const val PREF_CUSTOM_APP_LONG = "assist_key_custom_app_long"
+    const val PREF_CUSTOM_APP_DOUBLE_HOLD = "assist_key_custom_app_double_hold"
 
     const val PREF_HAPTIC_FEEDBACK = "assist_key_haptic_feedback"
     const val PREF_MISTOUCH_PREVENTION = "assist_key_mistouch_prevention"
