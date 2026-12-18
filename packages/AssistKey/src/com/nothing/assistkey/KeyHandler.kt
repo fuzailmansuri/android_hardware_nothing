@@ -6,6 +6,7 @@
 package com.nothing.assistkey
 
 import android.app.ActivityManager
+import android.app.KeyguardManager
 import android.content.Context
 import android.media.AudioManager
 import android.os.Handler
@@ -27,6 +28,7 @@ class KeyHandler(context: Context) : DeviceKeyHandler {
     private val powerManager by lazy { context.getSystemService(PowerManager::class.java)!! }
     private val audioManager by lazy { context.getSystemService(AudioManager::class.java) }
     private val telecomManager by lazy { context.getSystemService(TelecomManager::class.java) }
+    private val keyguardManager by lazy { context.getSystemService(KeyguardManager::class.java)!! }
     private val activityManager by lazy { context.getSystemService(ActivityManager::class.java) }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -149,16 +151,22 @@ class KeyHandler(context: Context) : DeviceKeyHandler {
         return camera.isUsedBy(top.packageName)
     }
 
-    private fun actionOf(press: Press) =
-        when (press) {
-            Press.SINGLE ->
-                settings.int(Constants.PREF_SINGLE_PRESS_ACTION, Constants.ACTION_VOICE_ASSISTANT)
-            Press.DOUBLE ->
-                settings.int(Constants.PREF_DOUBLE_PRESS_ACTION, Constants.ACTION_CAMERA)
-            Press.LONG -> settings.int(Constants.PREF_LONG_PRESS_ACTION, Constants.ACTION_TORCH)
-            Press.DOUBLE_HOLD ->
-                settings.int(Constants.PREF_DOUBLE_HOLD_ACTION, Constants.ACTION_NONE)
+    /** What the press does now, which the lock screen may have its own action for. */
+    private fun actionOf(press: Press): Int {
+        val (key, default) =
+            when (press) {
+                Press.SINGLE ->
+                    Constants.PREF_SINGLE_PRESS_ACTION to Constants.ACTION_VOICE_ASSISTANT
+                Press.DOUBLE -> Constants.PREF_DOUBLE_PRESS_ACTION to Constants.ACTION_CAMERA
+                Press.LONG -> Constants.PREF_LONG_PRESS_ACTION to Constants.ACTION_TORCH
+                Press.DOUBLE_HOLD -> Constants.PREF_DOUBLE_HOLD_ACTION to Constants.ACTION_NONE
+            }
+        if (keyguardManager.isKeyguardLocked) {
+            val locked = settings.int(key + Constants.LOCKED_SUFFIX, Constants.ACTION_SAME)
+            if (locked != Constants.ACTION_SAME) return locked
         }
+        return settings.int(key, default)
+    }
 
     private fun perform(press: Press) {
         val (app, haptic) =

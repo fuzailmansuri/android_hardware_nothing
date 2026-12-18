@@ -16,6 +16,8 @@ object Constants {
     const val KEYCODE_ESSENTIAL_KEY = KeyEvent.KEYCODE_ASSIST
 
     // Actions
+    /** For a press on the lock screen: what the press does when unlocked. */
+    const val ACTION_SAME = -1
     const val ACTION_NONE = 0
     const val ACTION_VOICE_ASSISTANT = 1
     const val ACTION_TORCH = 2
@@ -40,6 +42,9 @@ object Constants {
     const val PREF_DOUBLE_PRESS_ACTION = "assist_key_double_press_action"
     const val PREF_LONG_PRESS_ACTION = "assist_key_long_press_action"
     const val PREF_DOUBLE_HOLD_ACTION = "assist_key_double_hold_action"
+
+    /** Ends the key of what a press does on the lock screen. */
+    const val LOCKED_SUFFIX = "_locked"
 
     const val PREF_CUSTOM_APP_SINGLE = "assist_key_custom_app_single"
     const val PREF_CUSTOM_APP_DOUBLE = "assist_key_custom_app_double"

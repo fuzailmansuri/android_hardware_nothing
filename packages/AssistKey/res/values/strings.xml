@@ -11,6 +11,7 @@
 
     <!-- Categories -->
     <string name="category_actions_title">Gestures &amp; Actions</string>
+    <string name="category_locked_title">On the lock screen</string>
     <string name="category_mistouch_title">Mistouch Prevention &amp; Display</string>
     <string name="category_feedback_title">Haptics</string>
 
@@ -21,6 +22,7 @@
     <string name="double_hold_title">Double press and hold</string>
 
     <!-- Action Entries -->
+    <string name="action_same_as_unlocked">Same as when unlocked</string>
     <string name="action_none">None (Disabled)</string>
     <string name="action_voice_assistant">Voice Assistant</string>
     <string name="action_torch">Toggle Flashlight</string>

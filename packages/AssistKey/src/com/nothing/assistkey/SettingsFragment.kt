@@ -50,6 +50,12 @@ class SettingsFragment : SettingsBasePreferenceFragment() {
             addOnSwitchChangeListener { _, isChecked -> setCategoriesEnabled(isChecked) }
         }
 
+        val same = arrayOf(getString(R.string.action_same_as_unlocked))
+        val lockedEntries = same + resources.getStringArray(R.array.assist_key_action_entries)
+        val lockedValues =
+            arrayOf(Constants.ACTION_SAME.toString()) +
+                resources.getStringArray(R.array.assist_key_action_values)
+
         for ((pressKey, appKey) in appOfPress) {
             val app = findPreference<Preference>(appKey)!!
             app.setOnPreferenceClickListener {
@@ -59,12 +65,19 @@ class SettingsFragment : SettingsBasePreferenceFragment() {
                 )
                 true
             }
-            findPreference<ListPreference>(pressKey)!!.apply {
-                app.isVisible = launchesApp(value)
-                setOnPreferenceChangeListener { _, action ->
-                    app.isVisible = launchesApp(action)
-                    true
-                }
+            val unlocked = findPreference<ListPreference>(pressKey)!!
+            val locked = findPreference<ListPreference>(pressKey + Constants.LOCKED_SUFFIX)!!
+            locked.entries = lockedEntries
+            locked.entryValues = lockedValues
+
+            app.isVisible = launchesApp(unlocked.value) || launchesApp(locked.value)
+            unlocked.setOnPreferenceChangeListener { _, action ->
+                app.isVisible = launchesApp(action) || launchesApp(locked.value)
+                true
+            }
+            locked.setOnPreferenceChangeListener { _, action ->
+                app.isVisible = launchesApp(action) || launchesApp(unlocked.value)
+                true
             }
         }
     }
