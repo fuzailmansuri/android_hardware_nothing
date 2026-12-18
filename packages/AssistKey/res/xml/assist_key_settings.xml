@@ -149,6 +149,30 @@
     </PreferenceCategory>
 
     <PreferenceCategory
+        android:key="category_speed"
+        android:title="@string/category_speed_title">
+
+        <ListPreference
+            android:key="assist_key_long_press_ms"
+            android:title="@string/long_press_speed_title"
+            android:icon="@drawable/ic_assist_key"
+            android:entries="@array/assist_key_speed_entries"
+            android:entryValues="@array/assist_key_long_press_values"
+            android:defaultValue="500"
+            app:useSimpleSummaryProvider="true" />
+
+        <ListPreference
+            android:key="assist_key_double_press_ms"
+            android:title="@string/double_press_speed_title"
+            android:icon="@drawable/ic_assist_key"
+            android:entries="@array/assist_key_speed_entries"
+            android:entryValues="@array/assist_key_double_press_values"
+            android:defaultValue="300"
+            app:useSimpleSummaryProvider="true" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
         android:key="category_feedback"
         android:title="@string/category_feedback_title">
 

@@ -43,4 +43,22 @@
         <item>17</item>
         <item>18</item>
     </string-array>
+
+    <string-array name="assist_key_speed_entries">
+        <item>@string/speed_short</item>
+        <item>@string/speed_default</item>
+        <item>@string/speed_long</item>
+    </string-array>
+
+    <string-array name="assist_key_long_press_values">
+        <item>350</item>
+        <item>500</item>
+        <item>750</item>
+    </string-array>
+
+    <string-array name="assist_key_double_press_values">
+        <item>200</item>
+        <item>300</item>
+        <item>450</item>
+    </string-array>
 </resources>

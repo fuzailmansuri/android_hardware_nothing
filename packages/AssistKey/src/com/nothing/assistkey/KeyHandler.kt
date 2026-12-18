@@ -57,8 +57,8 @@ class KeyHandler(context: Context) : DeviceKeyHandler {
     private val detector =
         PressDetector(
             timer,
-            longPressMs = { Constants.LONG_PRESS_TIMEOUT_MS },
-            doublePressMs = { Constants.DOUBLE_PRESS_TIMEOUT_MS },
+            ::longPressMs,
+            ::doublePressMs,
             isWanted = { actionOf(it) != Constants.ACTION_NONE },
             onPress = { press -> pocket.whenClear { perform(press) } },
         )
@@ -135,12 +135,14 @@ class KeyHandler(context: Context) : DeviceKeyHandler {
         override = null
     }
 
+    private fun longPressMs() =
+        settings.int(Constants.PREF_LONG_PRESS_MS, Constants.LONG_PRESS_TIMEOUT_MS).toLong()
+
+    private fun doublePressMs() =
+        settings.int(Constants.PREF_DOUBLE_PRESS_MS, Constants.DOUBLE_PRESS_TIMEOUT_MS).toLong()
+
     private fun stayAwake() =
-        wakeLock.acquire(
-            Constants.LONG_PRESS_TIMEOUT_MS +
-                Constants.DOUBLE_PRESS_TIMEOUT_MS +
-                Constants.PROXIMITY_TIMEOUT_MS
-        )
+        wakeLock.acquire(longPressMs() + doublePressMs() + Constants.PROXIMITY_TIMEOUT_MS)
 
     private fun isRinging() =
         audioManager?.mode == AudioManager.MODE_RINGTONE || telecomManager?.isRinging == true

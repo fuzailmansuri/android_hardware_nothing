@@ -65,6 +65,14 @@
     <string name="screen_off_allowed_title">Allow when screen is off</string>
     <string name="screen_off_allowed_summary">Process gestures even while the screen is asleep</string>
 
+    <!-- Press speed -->
+    <string name="category_speed_title">Press speed</string>
+    <string name="long_press_speed_title">Hold time for a long press</string>
+    <string name="double_press_speed_title">Time allowed between two presses</string>
+    <string name="speed_short">Short</string>
+    <string name="speed_default">Default</string>
+    <string name="speed_long">Long</string>
+
     <!-- Feedback -->
     <string name="haptic_feedback_title">Vibrate on press</string>
     <string name="haptic_feedback_summary">Provide haptic feedback when an action is triggered</string>

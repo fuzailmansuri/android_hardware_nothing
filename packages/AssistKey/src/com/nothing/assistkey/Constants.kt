@@ -58,9 +58,12 @@ object Constants {
     const val PREF_SMART_CALL_SILENCE = "assist_key_smart_call_silence"
     const val PREF_SMART_CAMERA_SHUTTER = "assist_key_smart_camera_shutter"
 
+    const val PREF_LONG_PRESS_MS = "assist_key_long_press_ms"
+    const val PREF_DOUBLE_PRESS_MS = "assist_key_double_press_ms"
+
     // Timeouts (milliseconds)
-    const val DOUBLE_PRESS_TIMEOUT_MS = 300L
-    const val LONG_PRESS_TIMEOUT_MS = 500L
+    const val DOUBLE_PRESS_TIMEOUT_MS = 300
+    const val LONG_PRESS_TIMEOUT_MS = 500
     const val PROXIMITY_TIMEOUT_MS = 150L
     const val WAKELOCK_DURATION_MS = 3000L
 }
