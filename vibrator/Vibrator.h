@@ -152,12 +152,13 @@ class Vibrator : public BnVibrator {
 
     void updateF0(bool continuous) const;
     void setGainLocked(uint8_t gain) REQUIRES(mMutex);
-    void playPrebakedLocked(uint32_t id, int32_t strength, float gainLevel) REQUIRES(mMutex);
+    void playPrebakedLocked(uint32_t id, int32_t strength, float scale) REQUIRES(mMutex);
     bool playOnWindowLocked(int32_t timeoutMs, float amplitude) REQUIRES(mMutex);
 
     void workerLoop();
     static bool isTransientTapBurst(const std::vector<RtpEvent>& events);
-    static std::vector<JobStep> buildRtpComposeSteps(const std::vector<CompositeEffect>& composite);
+    static std::vector<JobStep> buildRtpComposeSteps(
+            const std::vector<CompositeEffect>& composite, bool prebakedTaps);
     static std::vector<JobStep> buildFallbackComposeSteps(
             const std::vector<CompositeEffect>& composite);
     static void notifyCallback(const std::shared_ptr<IVibratorCallback>& callback);

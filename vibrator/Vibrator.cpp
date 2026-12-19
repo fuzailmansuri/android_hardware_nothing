@@ -28,9 +28,11 @@ namespace vibrator {
 
 namespace {
 
+constexpr uint32_t kRichtapJndEffectDeepClick = 12295;
 constexpr uint32_t kRichtapJndEffectClick = 12296;
 constexpr uint32_t kRichtapJndEffectTick = 12297;
 constexpr int32_t kRichtapStrengthMax = 100;
+constexpr int32_t kRichtapStrengthSoft = 95;
 
 constexpr int32_t kDoubleClickGapMs = 70;
 constexpr int32_t kDoubleClickDurationMs = 88;
@@ -48,16 +50,13 @@ constexpr int32_t kComposeDelayMaxMs = 1000;
 constexpr int32_t kComposeSizeMax = 512;
 constexpr size_t kLowTickCoalesceMin = 8;
 
-// Perceptual gain curve and minimum gain floor to overcome LRA stiction.
-constexpr uint8_t kGainMin = 0x38;
 constexpr uint8_t kGainMax = 0xFF;
-constexpr float kGainGamma = 1.15f;
+constexpr float kPrimitiveGainGamma = 1.2f;
 
-// Continuous on() windows shorter than this play as a crisp click.
+// on() windows up to this long play as a single vendor pulse.
 constexpr int32_t kOnTransientMaxMs = 100;
 // Faintest click, as a share of the requested amplitude, so the shortest can still be felt.
 constexpr float kOnTransientMinScale = 0.25f;
-constexpr int32_t kEnvelopeMinMs = 55;
 constexpr int32_t kEnvelopeRampMs = 15;
 constexpr int32_t kOnAmplitudeWaitMs = 5;
 constexpr int32_t kRtpContinuousChunkMs = 30;
@@ -96,8 +95,8 @@ constexpr double kLraNominalQ = 8.0;
 constexpr uint8_t kRtpHardwareGain = 0x80;
 
 // Primitive durations in ms
-constexpr int32_t kPrimClickDurationMs = 12;
-constexpr int32_t kPrimLightTickDurationMs = 9;
+constexpr int32_t kPrimClickDurationMs = 18;
+constexpr int32_t kPrimLightTickDurationMs = 12;
 constexpr int32_t kPrimLowTickDurationMs = 12;
 constexpr int32_t kPrimThudDurationMs = 35;
 constexpr int32_t kPrimQuickRiseDurationMs = 60;
@@ -108,29 +107,24 @@ constexpr int32_t kPrimSpinDurationMs = 130;
 constexpr double kTwoPi = 6.28318530717958647692;
 constexpr double kPi = 3.14159265358979323846;
 
-int32_t levelToStrength(float level) {
-    level = std::clamp(level, 0.0f, 1.0f);
-    if (level <= 0.0f) return 0;
-    if (level <= 0.38f) return 45;
-    if (level <= 0.72f) return 78;
-    return kRichtapStrengthMax;
-}
+struct PrebakedEffect {
+    uint32_t id;
+    int32_t strength;
+};
 
-int32_t effectStrengthToStrength(EffectStrength es) {
+// Stock richtapresources/{weak,default,strong}: lighter is sharper, stronger is deeper.
+PrebakedEffect toPrebakedEffect(bool textureTick, EffectStrength es) {
     switch (es) {
         case EffectStrength::LIGHT:
-            return 50;
-        case EffectStrength::MEDIUM:
-            return 80;
+            return {kRichtapJndEffectTick, kRichtapStrengthSoft};
         case EffectStrength::STRONG:
+            if (textureTick) return {kRichtapJndEffectClick, kRichtapStrengthMax};
+            return {kRichtapJndEffectDeepClick, kRichtapStrengthSoft};
+        case EffectStrength::MEDIUM:
         default:
-            return kRichtapStrengthMax;
+            return {textureTick ? kRichtapJndEffectTick : kRichtapJndEffectClick,
+                    kRichtapStrengthMax};
     }
-}
-
-float effectStrengthToScale(EffectStrength es __unused) {
-    // Keep hardware gain at unity so AAC prebaked tables scale via strength.
-    return 1.0f;
 }
 
 float strengthToRtpScale(EffectStrength es) {
@@ -152,16 +146,17 @@ float onDurationToScale(int32_t durationMs) {
     return kOnTransientMinScale + (1.0f - kOnTransientMinScale) * std::sqrt(length);
 }
 
-uint8_t levelToGain(float level) {
-    level = std::clamp(level, 0.0f, 1.0f);
-    if (level <= 0.0f) {
-        return 0;
-    }
-    const float scaled = kGainMin + (kGainMax - kGainMin) * std::pow(level, kGainGamma);
-    return static_cast<uint8_t>(std::clamp<long>(std::lround(scaled), 1, kGainMax));
+uint8_t amplitudeToGain(float amplitude) {
+    return static_cast<uint8_t>(std::clamp(amplitude, 0.0f, 1.0f) * kGainMax);
 }
 
-bool fallbackPrimitiveToEffect(CompositePrimitive p, uint32_t* id, int32_t* durationMs) {
+uint8_t primitiveScaleToGain(float scale) {
+    if (scale <= 0.0f) return 0;
+    const long gain = std::lround(std::pow(scale, kPrimitiveGainGamma) * kGainMax);
+    return static_cast<uint8_t>(std::clamp<long>(gain, 2, kGainMax));
+}
+
+bool primitiveToEffect(CompositePrimitive p, uint32_t* id, int32_t* durationMs) {
     switch (p) {
         case CompositePrimitive::CLICK:
         case CompositePrimitive::THUD:
@@ -602,13 +597,15 @@ void Vibrator::setGainLocked(uint8_t gain) {
     }
 }
 
-void Vibrator::playPrebakedLocked(uint32_t id, int32_t strength, float gainLevel) {
+void Vibrator::playPrebakedLocked(uint32_t id, int32_t strength, float scale) {
     if (!mAacReady) {
         return;
     }
     stopRtpLocked();
-    setGainLocked(levelToGain(gainLevel));
-    aac_vibra_looper_prebaked_effect(id, strength);
+    setGainLocked(primitiveScaleToGain(scale));
+    if (aac_vibra_looper_prebaked_effect(id, strength) < 0) {
+        ALOGE("AAC effect %u failed", id);
+    }
     mAacActive = true;
 }
 
@@ -617,14 +614,21 @@ bool Vibrator::playOnWindowLocked(int32_t timeoutMs, float amplitude) {
         return false;
     }
     stopRtpLocked();
-    if (timeoutMs <= kEnvelopeMinMs) {
-        updateF0(false);
-        playPrebakedLocked(kRichtapJndEffectClick, levelToStrength(amplitude), amplitude);
+    const bool transient = timeoutMs <= kOnTransientMaxMs;
+    updateF0(!transient);
+    setGainLocked(amplitudeToGain(amplitude));
+    if (transient) {
+        // Returns 0 when the pulse is rejected.
+        const int32_t ret = aac_vibra_looper_on(timeoutMs);
+        if (ret <= 0) {
+            ALOGE("AAC on failed: %d", ret);
+            return false;
+        }
+        mAacActive = true;
         return true;
     }
 
-    updateF0(true);
-    setGainLocked(levelToGain(amplitude));
+    // aac_vibra_looper_on() rejects anything over 5 s, so longer holds use an envelope.
     const int32_t envelope[4][3] = {
             {0, 0, 0},
             {kEnvelopeRampMs, 100, 0},
@@ -1283,17 +1287,18 @@ void Vibrator::workerLoop() {
                             break;
                         }
                         mPendingOnMs = 0;
-                        if (step.durationMs <= kOnTransientMaxMs && ensureRtpReadyLocked()) {
+                        if (playOnWindowLocked(step.durationMs, mCurrentAmplitude)) {
+                            deadline = std::chrono::steady_clock::now() +
+                                       std::chrono::milliseconds(step.durationMs);
+                            cancelled = waitUntilCancelledLocked(lock, job.generation, deadline);
+                        } else if (step.durationMs <= kOnTransientMaxMs &&
+                                   ensureRtpReadyLocked()) {
                             const float scale = std::clamp(mCurrentAmplitude, 0.0f, 1.0f) *
                                                 onDurationToScale(step.durationMs);
                             cancelled = streamRtpBurstLocked(
                                     lock, job.generation,
                                     {{0, CompositePrimitive::CLICK, scale}},
                                     kPrimClickDurationMs, std::chrono::steady_clock::now());
-                        } else if (playOnWindowLocked(step.durationMs, mCurrentAmplitude)) {
-                            deadline = std::chrono::steady_clock::now() +
-                                       std::chrono::milliseconds(step.durationMs);
-                            cancelled = waitUntilCancelledLocked(lock, job.generation, deadline);
                         } else if (ensureRtpReadyLocked()) {
                             cancelled = streamRtpContinuousLocked(
                                     lock, job.generation, step.durationMs, job.startTime);
@@ -1396,33 +1401,14 @@ ndk::ScopedAStatus Vibrator::perform(Effect effect, EffectStrength es,
         return ndk::ScopedAStatus(AStatus_fromExceptionCode(EX_ILLEGAL_ARGUMENT));
     }
 
-    uint32_t fallbackId = 0;
-    float fallbackWeight = 1.0f;
     switch (effect) {
-        case Effect::TICK:
-            fallbackId = kRichtapJndEffectTick;
-            fallbackWeight = 0.68f;
-            break;
-        case Effect::TEXTURE_TICK:
-            fallbackId = kRichtapJndEffectTick;
-            fallbackWeight = 0.52f;
-            break;
         case Effect::CLICK:
         case Effect::DOUBLE_CLICK:
-            fallbackId = kRichtapJndEffectClick;
-            fallbackWeight = 1.0f;
-            break;
-        case Effect::POP:
-            fallbackId = kRichtapJndEffectClick;
-            fallbackWeight = 0.76f;
-            break;
+        case Effect::TICK:
         case Effect::THUD:
-            fallbackId = kRichtapJndEffectClick;
-            fallbackWeight = 0.95f;
-            break;
+        case Effect::POP:
         case Effect::HEAVY_CLICK:
-            fallbackId = kRichtapJndEffectClick;
-            fallbackWeight = 1.0f;
+        case Effect::TEXTURE_TICK:
             break;
         default:
             return ndk::ScopedAStatus(AStatus_fromExceptionCode(EX_UNSUPPORTED_OPERATION));
@@ -1438,7 +1424,7 @@ ndk::ScopedAStatus Vibrator::perform(Effect effect, EffectStrength es,
         mIsOnMode = false;
         mPendingOnMs = 0;
 
-        const bool useRtp = ensureRtpReadyLocked();
+        const bool useRtp = !mAacReady && ensureRtpReadyLocked();
         bool rtpHandled = false;
         std::vector<JobStep> steps;
 
@@ -1487,12 +1473,10 @@ ndk::ScopedAStatus Vibrator::perform(Effect effect, EffectStrength es,
         }
 
         if (!rtpHandled) {
-            const int32_t tierStrength = effectStrengthToStrength(es);
-            const float strengthScale = effectStrengthToScale(es);
-            const float gainLevel = fallbackWeight * strengthScale;
-
+            const PrebakedEffect prebaked =
+                    toPrebakedEffect(effect == Effect::TEXTURE_TICK, es);
             updateF0(false);
-            playPrebakedLocked(fallbackId, tierStrength, gainLevel);
+            playPrebakedLocked(prebaked.id, prebaked.strength, 1.0f);
 
             if (effect == Effect::DOUBLE_CLICK) {
                 resultDurationMs = kDoubleClickDurationMs;
@@ -1500,9 +1484,8 @@ ndk::ScopedAStatus Vibrator::perform(Effect effect, EffectStrength es,
                 secondClick.type = StepType::PREBAKED;
                 secondClick.delayMs = kDoubleClickGapMs;
                 secondClick.durationMs = kDoubleClickDurationMs - kDoubleClickGapMs;
-                secondClick.prebakedId = fallbackId;
-                secondClick.prebakedStrength = tierStrength;
-                secondClick.gainScale = strengthScale;
+                secondClick.prebakedId = prebaked.id;
+                secondClick.prebakedStrength = prebaked.strength;
                 steps.push_back(std::move(secondClick));
             } else {
                 resultDurationMs = 18;
@@ -1548,7 +1531,7 @@ ndk::ScopedAStatus Vibrator::setAmplitude(float amplitude) {
                 mPendingOnMs = 0;
                 wakeWorker = true;
             } else if (!mRtpActive) {
-                setGainLocked(levelToGain(amplitude));
+                setGainLocked(amplitudeToGain(amplitude));
             }
         }
     }
@@ -1592,7 +1575,7 @@ ndk::ScopedAStatus Vibrator::getPrimitiveDuration(CompositePrimitive primitive,
 }
 
 std::vector<Vibrator::JobStep> Vibrator::buildRtpComposeSteps(
-        const std::vector<CompositeEffect>& composite) {
+        const std::vector<CompositeEffect>& composite, bool prebakedTaps) {
     std::vector<JobStep> steps;
     int32_t pendingSilentMs = 0;
     JobStep curBurst;
@@ -1621,6 +1604,21 @@ std::vector<Vibrator::JobStep> Vibrator::buildRtpComposeSteps(
 
         const int32_t gapMs = pendingSilentMs + e.delayMs;
         pendingSilentMs = 0;
+
+        uint32_t id = 0;
+        int32_t tapMs = 0;
+        if (prebakedTaps && primitiveToEffect(e.primitive, &id, &tapMs)) {
+            flushBurst();
+            JobStep tap;
+            tap.type = StepType::PREBAKED;
+            tap.delayMs = gapMs;
+            tap.durationMs = durMs;
+            tap.prebakedId = id;
+            tap.prebakedStrength = kRichtapStrengthMax;
+            tap.gainScale = e.scale;
+            steps.push_back(std::move(tap));
+            continue;
+        }
 
         if (inBurst && gapMs <= kRtpMaxInlineGapMs) {
             curBurst.rtpEvents.push_back({gapMs, e.primitive, e.scale});
@@ -1653,11 +1651,11 @@ std::vector<Vibrator::JobStep> Vibrator::buildFallbackComposeSteps(
         int32_t ms = 0;
         JobStep step;
         step.delayMs = e.delayMs;
-        if (fallbackPrimitiveToEffect(e.primitive, &id, &ms) && e.scale > 0.0f) {
+        if (primitiveToEffect(e.primitive, &id, &ms) && e.scale > 0.0f) {
             step.type = StepType::PREBAKED;
             step.durationMs = ms;
             step.prebakedId = id;
-            step.prebakedStrength = levelToStrength(e.scale);
+            step.prebakedStrength = kRichtapStrengthMax;
             step.gainScale = e.scale;
         } else {
             int32_t durMs = 0;
@@ -1691,7 +1689,8 @@ ndk::ScopedAStatus Vibrator::compose(const std::vector<CompositeEffect>& composi
         std::lock_guard<std::mutex> lock(mMutex);
         const bool useRtp = ensureRtpReadyLocked();
         std::vector<JobStep> steps =
-                useRtp ? buildRtpComposeSteps(composite) : buildFallbackComposeSteps(composite);
+                useRtp ? buildRtpComposeSteps(composite, mAacReady)
+                       : buildFallbackComposeSteps(composite);
 
         ++mGeneration;
         prevCallback = std::move(mActiveCallback);
