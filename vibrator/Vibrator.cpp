@@ -84,7 +84,8 @@ constexpr int32_t kRtpSlotTimeoutMs = 500;
 constexpr int32_t kRtpSampleRateHz = 6000;
 constexpr int32_t kRtpSamplesPerMs = kRtpSampleRateHz / 1000;
 constexpr int32_t kRtpMaxInlineGapMs = 200;
-constexpr int32_t kRtpDrainMarginMs = 2;
+// The driver can start up to 6 ms late, and a stop then would cut the effect short.
+constexpr int32_t kRtpDrainMarginMs = 8;
 constexpr float kRtpScaleExponent = 0.72f;
 constexpr float kRtpSilentScaleThreshold = 0.015f;
 constexpr float kRtpQuietAccentRatio = 0.5f;
@@ -111,17 +112,17 @@ constexpr double kPi = 3.14159265358979323846;
 int32_t levelToStrength(float level) {
     level = std::clamp(level, 0.0f, 1.0f);
     if (level <= 0.0f) return 0;
-    if (level <= 0.38f) return 45;
-    if (level <= 0.72f) return 78;
+    if (level <= 0.38f) return 50;
+    if (level <= 0.72f) return 86;
     return kRichtapStrengthMax;
 }
 
 int32_t effectStrengthToStrength(EffectStrength es) {
     switch (es) {
         case EffectStrength::LIGHT:
-            return 50;
+            return 55;
         case EffectStrength::MEDIUM:
-            return 80;
+            return 88;
         case EffectStrength::STRONG:
         default:
             return kRichtapStrengthMax;
@@ -136,13 +137,34 @@ float effectStrengthToScale(EffectStrength es __unused) {
 float strengthToRtpScale(EffectStrength es) {
     switch (es) {
         case EffectStrength::LIGHT:
-            return 0.50f;
+            return 0.55f;
         case EffectStrength::MEDIUM:
-            return 0.80f;
+            return 0.88f;
         case EffectStrength::STRONG:
         default:
             return 1.00f;
     }
+}
+
+// Evens out touch feedback: light ticks a little stronger, heavy presses a little softer.
+// Ringtone and notification patterns play through on() and are not affected.
+float effectFeel(Effect effect) {
+    switch (effect) {
+        case Effect::TICK:
+        case Effect::TEXTURE_TICK:
+            return 1.1f;
+        case Effect::HEAVY_CLICK:
+        case Effect::THUD:
+            return 0.9f;
+        default:
+            return 1.0f;
+    }
+}
+
+// Light and medium touches made of primitives or short buzzes get the same 10% as the effects
+// above.
+float touchScale(float scale) {
+    return std::min(scale * 1.1f, 1.0f);
 }
 
 // Apps such as Gboard set their strength through the length, which a click does not have.
@@ -1284,8 +1306,9 @@ void Vibrator::workerLoop() {
                         }
                         mPendingOnMs = 0;
                         if (step.durationMs <= kOnTransientMaxMs && ensureRtpReadyLocked()) {
-                            const float scale = std::clamp(mCurrentAmplitude, 0.0f, 1.0f) *
-                                                onDurationToScale(step.durationMs);
+                            const float scale =
+                                    touchScale(std::clamp(mCurrentAmplitude, 0.0f, 1.0f) *
+                                               onDurationToScale(step.durationMs));
                             cancelled = streamRtpBurstLocked(
                                     lock, job.generation,
                                     {{0, CompositePrimitive::CLICK, scale}},
@@ -1443,7 +1466,7 @@ ndk::ScopedAStatus Vibrator::perform(Effect effect, EffectStrength es,
         std::vector<JobStep> steps;
 
         if (useRtp) {
-            const float rtpScale = strengthToRtpScale(es);
+            const float rtpScale = strengthToRtpScale(es) * effectFeel(effect);
             JobStep burst;
             burst.type = StepType::RTP_BURST;
             switch (effect) {
@@ -1487,7 +1510,9 @@ ndk::ScopedAStatus Vibrator::perform(Effect effect, EffectStrength es,
         }
 
         if (!rtpHandled) {
-            const int32_t tierStrength = effectStrengthToStrength(es);
+            const int32_t tierStrength =
+                    std::min<int32_t>(std::lround(effectStrengthToStrength(es) * effectFeel(effect)),
+                                      kRichtapStrengthMax);
             const float strengthScale = effectStrengthToScale(es);
             const float gainLevel = fallbackWeight * strengthScale;
 
@@ -1623,13 +1648,13 @@ std::vector<Vibrator::JobStep> Vibrator::buildRtpComposeSteps(
         pendingSilentMs = 0;
 
         if (inBurst && gapMs <= kRtpMaxInlineGapMs) {
-            curBurst.rtpEvents.push_back({gapMs, e.primitive, e.scale});
+            curBurst.rtpEvents.push_back({gapMs, e.primitive, touchScale(e.scale)});
             curBurst.durationMs += gapMs + durMs;
         } else {
             flushBurst();
             curBurst.delayMs = gapMs;
             curBurst.durationMs = durMs;
-            curBurst.rtpEvents.push_back({0, e.primitive, e.scale});
+            curBurst.rtpEvents.push_back({0, e.primitive, touchScale(e.scale)});
             inBurst = true;
         }
     }
