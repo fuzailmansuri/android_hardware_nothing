@@ -20,6 +20,7 @@
 #include <log/log.h>
 #include <utils/SystemClock.h>
 
+#include <cerrno>
 #include <cmath>
 
 static bool readBool(int fd, bool seek) {
@@ -74,6 +75,9 @@ Sensor::Sensor(int32_t sensorHandle, ISensorsEventCallback* callback)
     mSensorInfo.fifoMaxEventCount = 0;
     mSensorInfo.requiredPermission = "";
     mSensorInfo.flags = 0;
+}
+
+void Sensor::start() {
     mRunThread = std::thread(startThread, this);
 }
 
@@ -86,7 +90,9 @@ Sensor::~Sensor() {
         mIsEnabled = false;
         mWaitCV.notify_all();
     }
-    mRunThread.join();
+    if (mRunThread.joinable()) {
+        mRunThread.join();
+    }
 }
 
 const SensorInfo& Sensor::getSensorInfo() const {
@@ -332,7 +338,9 @@ void SysfsPollingOneShotSensor::run() {
             runLock.lock();
 
             if (rc < 0) {
-                ALOGE("failed to poll: %d", rc);
+                // A debugger or bug report interrupts the wait.
+                if (errno == EINTR) continue;
+                ALOGE("failed to poll: %d", errno);
                 mStopThread = true;
                 continue;
             }

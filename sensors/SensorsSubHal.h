@@ -76,6 +76,7 @@ class SensorsSubHal : public ISensorsSubHal, public ISensorsEventCallback {
         if (!sensor->opened()) {
           return;
         }
+        sensor->start();
         mSensors[sensor->getSensorInfo().sensorHandle] = sensor;
         mNextHandle++;
     }
