@@ -12,8 +12,8 @@ namespace hardware {
 namespace biometrics {
 namespace fingerprint {
 
-CancellationSignal::CancellationSignal(Session* session)
-    : mSession(session) {
+CancellationSignal::CancellationSignal(std::shared_ptr<Session> session)
+    : mSession(std::move(session)) {
 }
 
 ndk::ScopedAStatus CancellationSignal::cancel() {

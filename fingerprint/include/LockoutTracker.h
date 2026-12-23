@@ -6,6 +6,9 @@
 
 #pragma once
 
+#include <cstdint>
+#include <mutex>
+
 namespace aidl {
 namespace android {
 namespace hardware {
@@ -30,9 +33,11 @@ public:
     int64_t getLockoutTimeLeft();
 
 private:
+    // Used from the binder, vendor library and lockout timer threads.
+    std::mutex mMutex;
     int32_t mFailedCount = 0;
-    int64_t mLockoutTimedStart;
-    LockoutMode mCurrentMode;
+    int64_t mLockoutTimedStart = 0;
+    LockoutMode mCurrentMode = LockoutMode::NONE;
 };
 
 } // namespace fingerprint

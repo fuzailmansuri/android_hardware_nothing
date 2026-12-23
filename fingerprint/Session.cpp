@@ -43,7 +43,7 @@ void onClientDeath(void* cookie) {
 }
 
 Session::Session(fingerprint_device_t* device, int32_t userId,
-            std::shared_ptr<ISessionCallback> cb, LockoutTracker lockoutTracker)
+            std::shared_ptr<ISessionCallback> cb, LockoutTracker& lockoutTracker)
             : mDevice(device), mLockoutTracker(lockoutTracker), mUserId(userId), mCb(cb) {
     mDeathRecipient = AIBinder_DeathRecipient_new(onClientDeath);
 
@@ -79,7 +79,7 @@ ndk::ScopedAStatus Session::enroll(const HardwareAuthToken& hat,
         mCb->onError(Error::UNABLE_TO_PROCESS, error);
     }
 
-    *out = SharedRefBase::make<CancellationSignal>(this);
+    *out = SharedRefBase::make<CancellationSignal>(ref<Session>());
     return ndk::ScopedAStatus::ok();
 }
 
@@ -93,7 +93,7 @@ ndk::ScopedAStatus Session::authenticate(int64_t operationId,
         mCb->onError(Error::UNABLE_TO_PROCESS, error);
     }
 
-    *out = SharedRefBase::make<CancellationSignal>(this);
+    *out = SharedRefBase::make<CancellationSignal>(ref<Session>());
     return ndk::ScopedAStatus::ok();
 }
 
@@ -102,7 +102,7 @@ ndk::ScopedAStatus Session::detectInteraction(std::shared_ptr<ICancellationSigna
     ALOGD("Detect interaction is not supported");
     mCb->onError(Error::UNABLE_TO_PROCESS, 0 /* vendorCode */);
 
-    *out = SharedRefBase::make<CancellationSignal>(this);
+    *out = SharedRefBase::make<CancellationSignal>(ref<Session>());
     return ndk::ScopedAStatus::ok();
 }
 
@@ -157,8 +157,8 @@ ndk::ScopedAStatus Session::resetLockout(const HardwareAuthToken& hat) {
         ALOGE("Failed to reset lockout: %d", error);
     }
 
+    cancelLockoutTimer();
     clearLockout(true);
-    mIsLockoutTimerAborted = true;
 
     return ndk::ScopedAStatus::ok();
 }
@@ -344,14 +344,14 @@ bool Session::checkSensorLockout() {
 
     if (lockoutMode == LockoutMode::PERMANENT) {
         ALOGE("Fail: lockout permanent");
+        cancelLockoutTimer();
         mCb->onLockoutPermanent();
-        mIsLockoutTimerAborted = true;
         return true;
     } else if (lockoutMode == LockoutMode::TIMED) {
         int64_t timeLeft = mLockoutTracker.getLockoutTimeLeft();
         ALOGE("Fail: lockout timed: %ld", timeLeft);
         mCb->onLockoutTimed(timeLeft);
-        if (!mIsLockoutTimerStarted) startLockoutTimer(timeLeft);
+        startLockoutTimer(timeLeft);
         return true;
     }
 
@@ -364,23 +364,21 @@ void Session::clearLockout(bool clearAttemptCounter) {
 }
 
 void Session::startLockoutTimer(int64_t timeout) {
-    mIsLockoutTimerAborted = false;
-    std::function<void()> action =
-            std::bind(&Session::lockoutTimerExpired, this);
-    std::thread([timeout, action]() {
+    const uint32_t timerId = ++mLockoutTimerId;
+    std::thread([session = ref<Session>(), timeout, timerId]() {
         std::this_thread::sleep_for(std::chrono::milliseconds(timeout));
-        action();
+        session->lockoutTimerExpired(timerId);
     }).detach();
-
-    mIsLockoutTimerStarted = true;
 }
 
-void Session::lockoutTimerExpired() {
-    if (!mIsLockoutTimerAborted)
-        clearLockout(false);
+void Session::cancelLockoutTimer() {
+    ++mLockoutTimerId;
+}
 
-    mIsLockoutTimerStarted = false;
-    mIsLockoutTimerAborted = false;
+void Session::lockoutTimerExpired(uint32_t timerId) {
+    if (mLockoutTimerId == timerId && !mClosed) {
+        clearLockout(false);
+    }
 }
 
 void Session::notify(const fingerprint_msg_t* msg) {

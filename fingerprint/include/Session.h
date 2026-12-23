@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include <atomic>
+
 #include <aidl/android/hardware/biometrics/fingerprint/BnSession.h>
 #include <aidl/android/hardware/biometrics/fingerprint/ISessionCallback.h>
 #include <android/log.h>
@@ -31,7 +33,7 @@ void onClientDeath(void* cookie);
 class Session : public BnSession {
 public:
     Session(fingerprint_device_t* device, int32_t userId,
-            std::shared_ptr<ISessionCallback> cb, LockoutTracker lockoutTracker);
+            std::shared_ptr<ISessionCallback> cb, LockoutTracker& lockoutTracker);
     ndk::ScopedAStatus generateChallenge() override;
     ndk::ScopedAStatus revokeChallenge(int64_t challenge) override;
     ndk::ScopedAStatus enroll(const HardwareAuthToken& hat,
@@ -72,8 +74,9 @@ public:
 
 private:
     fingerprint_device_t* mDevice;
-    LockoutTracker mLockoutTracker;
-    bool mClosed = false;
+    // Shared by all sessions, so that a new one does not forget failed attempts.
+    LockoutTracker& mLockoutTracker;
+    std::atomic<bool> mClosed = false;
 
     //static ndk::ScopedAStatus ErrorFilter(int32_t error);
     static Error VendorErrorFilter(int32_t error, int32_t* vendorCode);
@@ -82,11 +85,11 @@ private:
     bool checkSensorLockout();
     void clearLockout(bool clearAttemptCounter);
     void startLockoutTimer(int64_t timeout);
-    void lockoutTimerExpired();
+    void cancelLockoutTimer();
+    void lockoutTimerExpired(uint32_t timerId);
 
-    // lockout timer
-    bool mIsLockoutTimerStarted = false;
-    bool mIsLockoutTimerAborted = false;
+    // Only the timer with this ID may end the lockout.
+    std::atomic<uint32_t> mLockoutTimerId = 0;
 
     // The user ID for which this session was created.
     int32_t mUserId;
